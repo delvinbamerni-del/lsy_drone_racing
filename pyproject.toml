@@ -218,6 +218,7 @@ split-on-trailing-comma = false
 
 [tool.ruff.lint.per-file-ignores]
 "benchmarks/*" = ["D100", "D103"]
+"rl_spline/*" = ["ANN", "D", "E501"]  # dev scripts, not part of a submission
 "tests/*" = ["D100", "D103", "D104"]
 
 

@@ -38,10 +38,17 @@ def _init_worker():
     _cls = load_controller(REPO / "lsy_drone_racing/control/rl_controller.py")
     c = _config
     _env = JaxToNumpy(
-        gymnasium.make(c.env.id, freq=c.env.freq, sim_config=c.sim, sensor_range=c.env.sensor_range,
-                       control_mode=c.env.control_mode, track=c.env.track,
-                       disturbances=c.env.get("disturbances"),
-                       randomizations=c.env.get("randomizations"), seed=0)
+        gymnasium.make(
+            c.env.id,
+            freq=c.env.freq,
+            sim_config=c.sim,
+            sensor_range=c.env.sensor_range,
+            control_mode=c.env.control_mode,
+            track=c.env.track,
+            disturbances=c.env.get("disturbances"),
+            randomizations=c.env.get("randomizations"),
+            seed=0,
+        )
     )
 
 
@@ -88,7 +95,9 @@ class CMAES:
         self.cc = (4 + self.mueff / n) / (n + 4 + 2 * self.mueff / n)
         self.cs = (self.mueff + 2) / (n + self.mueff + 5)
         self.c1 = 2 / ((n + 1.3) ** 2 + self.mueff)
-        self.cmu = min(1 - self.c1, 2 * (self.mueff - 2 + 1 / self.mueff) / ((n + 2) ** 2 + self.mueff))
+        self.cmu = min(
+            1 - self.c1, 2 * (self.mueff - 2 + 1 / self.mueff) / ((n + 2) ** 2 + self.mueff)
+        )
         self.damps = 1 + 2 * max(0, np.sqrt((self.mueff - 1) / (n + 1)) - 1) + self.cs
         self.chin = np.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n**2))
         self.pc, self.ps = np.zeros(n), np.zeros(n)
@@ -107,13 +116,21 @@ class CMAES:
         y_w = self.w @ y_sel
         self.mean = self.mean + self.sigma * y_w
         c_inv_sqrt = self.B @ np.diag(1 / self.D) @ self.B.T
-        self.ps = (1 - self.cs) * self.ps + np.sqrt(self.cs * (2 - self.cs) * self.mueff) * c_inv_sqrt @ y_w
+        self.ps = (1 - self.cs) * self.ps + np.sqrt(
+            self.cs * (2 - self.cs) * self.mueff
+        ) * c_inv_sqrt @ y_w
         self.gen += 1
-        hsig = np.linalg.norm(self.ps) / np.sqrt(1 - (1 - self.cs) ** (2 * self.gen)) / self.chin < 1.4 + 2 / (self.n + 1)
-        self.pc = (1 - self.cc) * self.pc + hsig * np.sqrt(self.cc * (2 - self.cc) * self.mueff) * y_w
-        self.C = ((1 - self.c1 - self.cmu) * self.C
-                  + self.c1 * (np.outer(self.pc, self.pc) + (1 - hsig) * self.cc * (2 - self.cc) * self.C)
-                  + self.cmu * (y_sel.T * self.w) @ y_sel)
+        hsig = np.linalg.norm(self.ps) / np.sqrt(
+            1 - (1 - self.cs) ** (2 * self.gen)
+        ) / self.chin < 1.4 + 2 / (self.n + 1)
+        self.pc = (1 - self.cc) * self.pc + hsig * np.sqrt(
+            self.cc * (2 - self.cc) * self.mueff
+        ) * y_w
+        self.C = (
+            (1 - self.c1 - self.cmu) * self.C
+            + self.c1 * (np.outer(self.pc, self.pc) + (1 - hsig) * self.cc * (2 - self.cc) * self.C)
+            + self.cmu * (y_sel.T * self.w) @ y_sel
+        )
         self.sigma *= np.exp((self.cs / self.damps) * (np.linalg.norm(self.ps) / self.chin - 1))
         self.C = np.triu(self.C) + np.triu(self.C, 1).T
         d2, self.B = np.linalg.eigh(self.C)
@@ -158,22 +175,38 @@ def main():
 
     log_path = out / "log.csv"
     new_log = not log_path.exists()
-    with mp.get_context("spawn").Pool(a.workers, initializer=_init_worker) as pool, open(log_path, "a", newline="") as f:
+    with (
+        mp.get_context("spawn").Pool(a.workers, initializer=_init_worker) as pool,
+        open(log_path, "a", newline="") as f,
+    ):
         log = csv.writer(f)
         if new_log:
-            log.writerow(["gen", "sigma", "best_fit", "mean_fit", "pop_success", "val_score",
-                          "val_success", "val_time", "seconds"])
+            log.writerow(
+                [
+                    "gen",
+                    "sigma",
+                    "best_fit",
+                    "mean_fit",
+                    "pop_success",
+                    "val_score",
+                    "val_success",
+                    "val_time",
+                    "seconds",
+                ]
+            )
         if es.gen == 0:  # baseline: the plain spline controller on the validation tracks
             r = pool.map(run_episode, [(np.zeros(rc.N_PARAMS), s) for s in val_seeds])
             sr, t = summary(r)
-            print(f"baseline (zero policy): val success {sr:.0%}, time {t:.3f}s, score {score(r, a.crash_penalty):.2f}")
+            print(
+                f"baseline (zero policy): val success {sr:.0%}, time {t:.3f}s, score {score(r, a.crash_penalty):.2f}"
+            )
             log.writerow([0, a.sigma, "", "", "", score(r, a.crash_penalty), sr, t, 0])
         while es.gen < a.generations:
             t0 = time.time()
             pop = es.ask(rng)
             seeds = rng.integers(0, 2**31 - 1, a.episodes)
             res = pool.map(run_episode, [(x, s) for x in pop for s in seeds])
-            res = [res[i * a.episodes:(i + 1) * a.episodes] for i in range(a.popsize)]
+            res = [res[i * a.episodes : (i + 1) * a.episodes] for i in range(a.popsize)]
             fit = np.array([score(r, a.crash_penalty) for r in res])
             pop_sr = np.mean([summary(r)[0] for r in res])
             es.tell(fit)
@@ -186,13 +219,18 @@ def main():
                 if improved:
                     best_val = v
                     np.save(out / "best.npy", es.mean)
-                print(f"  val: score {v:.2f}, success {sr:.0%}, time {t:.3f}s{'  (new best)' if improved else ''}")
+                print(
+                    f"  val: score {v:.2f}, success {sr:.0%}, time {t:.3f}s{'  (new best)' if improved else ''}"
+                )
             row[8] = round(time.time() - t0, 1)
             log.writerow(row)
             f.flush()
             np.savez(out / "state.npz", best_val=best_val, **es.state())
-            print(f"gen {es.gen}: sigma {es.sigma:.3f}, fit best {fit.max():.2f} mean {fit.mean():.2f}, "
-                  f"pop success {pop_sr:.0%}, {row[8]}s", flush=True)
+            print(
+                f"gen {es.gen}: sigma {es.sigma:.3f}, fit best {fit.max():.2f} mean {fit.mean():.2f}, "
+                f"pop success {pop_sr:.0%}, {row[8]}s",
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

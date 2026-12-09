@@ -73,8 +73,11 @@ class FastRetimedController(Controller):
     clearance = 0.18
     uncertainty = 0.14
     # (center s, depth cap, half-width) of the path-clock slowdowns
-    slow_zones = ((3.3727512571601324, 1.0, 0.45), (5.444625406228474, 2.3456483667264827, 0.65),
-                  (7.317766989395945, 1.2314689617565773, 0.35))
+    slow_zones = (
+        (3.3727512571601324, 1.0, 0.45),
+        (5.444625406228474, 2.3456483667264827, 0.65),
+        (7.317766989395945, 1.2314689617565773, 0.35),
+    )
     takeoff_s = 0.6022783540711624
     takeoff_slope = 1.5955034469282965
     knot_times = (0, 0.85, 2.1, 2.8, 3.6, 4.3, 5.3, 5.8, 6.5, 7.0, 7.6, 8.35, 9.3, 9.9)
@@ -165,7 +168,9 @@ class FastRetimedController(Controller):
             self.velocities[node] = normal * (self.gate3_speed if passage == 2 else self.gate_speed)
             if passage == 2:
                 exit_dist, exit_dy, exit_dz = self.gate3_exit
-                self.positions[node + 1] = self.positions[node] + normal * exit_dist + [0, exit_dy, exit_dz]
+                self.positions[node + 1] = (
+                    self.positions[node] + normal * exit_dist + [0, exit_dy, exit_dz]
+                )
 
     def _build(self, time: float, state: list | None):
         """Fit a quintic route, minimizing sampled squared jerk over free derivatives.
@@ -277,7 +282,9 @@ class FastRetimedController(Controller):
             for center, depth, width in self.slow_zones:
                 dip = max(0.0, self.clock_limit - depth) * np.exp(-(((s - center) / width) ** 4))
                 cap = min(cap, self.clock_limit - dip)
-            limits = np.r_[self.speed_limit, self.speed_limit, self.z_speed_limit, cap, np.full(8, 1000.0)]
+            limits = np.r_[
+                self.speed_limit, self.speed_limit, self.z_speed_limit, cap, np.full(8, 1000.0)
+            ]
             return np.c_[-limits, limits]
 
         tilt_bound = np.tan(np.deg2rad(self.plan_tilt_deg)) * np.cos(np.pi / 8) * 9.81
@@ -310,7 +317,9 @@ class FastRetimedController(Controller):
         self, obs: dict, pos: np.ndarray, first: np.ndarray, second: np.ndarray, third: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Smooth the path clock, account for tracking error, and limit commands."""
-        target = float(np.interp(self.time + self.lookahead * self.rate, self.timing_grid, self.timing_speed))
+        target = float(
+            np.interp(self.time + self.lookahead * self.rate, self.timing_grid, self.timing_speed)
+        )
         passage = min(int(obs["n_gates_passed"]), len(self.sequence) - 1)
         gate = self.sequence[passage]
         if not bool(obs["gates_visited"][gate]):

@@ -1,8 +1,10 @@
 """Turn a min_time.py solution (.npz) into the compact PLAN literal used by rl_controller.py (dev-only).
 
-    pixi run python rl_spline/export_plan.py rl_spline/runs/mintime_tilt30.npz
+pixi run python rl_spline/export_plan.py rl_spline/runs/mintime_tilt30.npz
 """
+
 import sys
+
 import numpy as np
 
 d = np.load(sys.argv[1])

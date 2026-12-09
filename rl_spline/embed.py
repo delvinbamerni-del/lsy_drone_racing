@@ -1,7 +1,7 @@
 """Write trained policy weights into rl_controller.py as a literal array (dev-only).
 
-    pixi run python rl_spline/embed.py rl_spline/runs/es1/best.npy
-    pixi run python rl_spline/embed.py --zero        # back to the plain spline controller
+pixi run python rl_spline/embed.py rl_spline/runs/es1/best.npy
+pixi run python rl_spline/embed.py --zero        # back to the plain spline controller
 """
 
 import re
@@ -19,7 +19,7 @@ if sys.argv[1] == "--zero":
 else:
     p = np.load(sys.argv[1])
     body = ",\n".join(
-        "    " + ", ".join(f"{v:.6f}" for v in p[i:i + 8]) for i in range(0, len(p), 8)
+        "    " + ", ".join(f"{v:.6f}" for v in p[i : i + 8]) for i in range(0, len(p), 8)
     )
     line = f"POLICY_PARAMS = np.array([\n{body},\n])  # from {Path(sys.argv[1]).relative_to(REPO)}"
 src = TARGET.read_text()

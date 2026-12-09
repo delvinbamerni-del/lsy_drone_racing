@@ -16,7 +16,6 @@ import json
 import multiprocessing as mp
 
 import numpy as np
-
 import train_es as T
 
 
@@ -30,8 +29,13 @@ def _run(task):
     try:
         for k, v in overrides.items():
             if k != "time_scale":
-                setattr(cls, k, tuple(tuple(x) if isinstance(x, list) else x for x in v)
-                        if isinstance(v, list) else v)
+                setattr(
+                    cls,
+                    k,
+                    tuple(tuple(x) if isinstance(x, list) else x for x in v)
+                    if isinstance(v, list)
+                    else v,
+                )
         if "time_scale" in overrides:  # compress path time; keep slow zones at the same places
             f = overrides["time_scale"]
             cls.knot_times = tuple(np.asarray(cls.knot_times) * f)

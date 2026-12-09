@@ -251,10 +251,17 @@ class RetimedController(Controller):
 
         def velocity_limits(s: float) -> np.ndarray:
             cap = min(self.clock_limit, 1.0 + max(0.0, s - 0.6022783540711624) * 1.5955034469282965)
-            cap = min(cap,
-                self.clock_limit - max(0.0, self.clock_limit - 1.0) * np.exp(-(((s - 3.3727512571601324) / 0.45) ** 4)),
-                self.clock_limit - max(0.0, self.clock_limit - 2.3456483667264827) * np.exp(-(((s - 5.444625406228474) / 0.65) ** 4)),
-                self.clock_limit - max(0.0, self.clock_limit - 1.2314689617565773) * np.exp(-(((s - 7.317766989395945) / 0.35) ** 4)),
+            cap = min(
+                cap,
+                self.clock_limit
+                - max(0.0, self.clock_limit - 1.0)
+                * np.exp(-(((s - 3.3727512571601324) / 0.45) ** 4)),
+                self.clock_limit
+                - max(0.0, self.clock_limit - 2.3456483667264827)
+                * np.exp(-(((s - 5.444625406228474) / 0.65) ** 4)),
+                self.clock_limit
+                - max(0.0, self.clock_limit - 1.2314689617565773)
+                * np.exp(-(((s - 7.317766989395945) / 0.35) ** 4)),
             )
             limits = np.r_[self.speed_limit, self.speed_limit, 1.8, cap, np.full(8, 1000.0)]
             return np.c_[-limits, limits]
@@ -300,7 +307,11 @@ class RetimedController(Controller):
         target /= 1.0 + self.error_gain * max(0.0, error - 0.04)
         requested = np.clip(self.governor_gain * (target - self.rate), -1.2, 1.2)
         # Bound clock jerk to avoid sudden changes in acceleration feedforward.
-        chosen = np.clip(requested, self.rate_acc - 6.347144140814202 * self.dt, self.rate_acc + 6.347144140814202 * self.dt)
+        chosen = np.clip(
+            requested,
+            self.rate_acc - 6.347144140814202 * self.dt,
+            self.rate_acc + 6.347144140814202 * self.dt,
+        )
         chosen = np.clip(
             chosen, (0.25 - self.rate) / self.dt, (self.clock_limit - self.rate) / self.dt
         )

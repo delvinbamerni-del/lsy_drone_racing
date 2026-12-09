@@ -28,10 +28,23 @@ Everything in this folder is for building and tuning it. Run all commands from t
 Plan solve example (warm-started from an existing plan to keep its route):
 
 ```python
-import sys; sys.path.insert(0, "rl_spline"); import numpy as np, min_time as M
+import sys
+
+sys.path.insert(0, "rl_spline")
+import numpy as np, min_time as M
+
 d = np.load("rl_spline/runs/mintime_h23.npz")
-t, p, v = M.solve(tilt_deg=40, thrust_frac=0.8, margin=0.04, pole_clear=0.31, cone_deg=35,
-                  floor=0.25, frame_clear=0.23, jerk=45, init=(d["T"], d["P"], d["V"]))
+t, p, v = M.solve(
+    tilt_deg=40,
+    thrust_frac=0.8,
+    margin=0.04,
+    pole_clear=0.31,
+    cone_deg=35,
+    floor=0.25,
+    frame_clear=0.23,
+    jerk=45,
+    init=(d["T"], d["P"], d["V"]),
+)
 np.savez("rl_spline/runs/mintime_new.npz", T=t, P=p, V=v)
 ```
 

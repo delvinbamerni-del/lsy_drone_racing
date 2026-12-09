@@ -14,8 +14,12 @@ import casadi as ca
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-GATES = {1: ([0.5, 0.25, 0.7], -0.78), 2: ([1.05, 0.75, 1.2], 2.35),
-         3: ([-1.0, -0.25, 0.7], 3.14), 4: ([0.0, -0.75, 1.2], 0.0)}
+GATES = {
+    1: ([0.5, 0.25, 0.7], -0.78),
+    2: ([1.05, 0.75, 1.2], 2.35),
+    3: ([-1.0, -0.25, 0.7], 3.14),
+    4: ([0.0, -0.75, 1.2], 0.0),
+}
 ORDER = [1, 2, 3, 4, 2]
 POLES = np.array([[0.0, 0.75], [1.0, 0.25], [-1.5, -0.25], [-0.5, -0.75]])
 START = np.array([-1.5, 0.75, 0.01])
@@ -25,12 +29,17 @@ GUESS_SPEED = 1.5
 
 def frame_points(spacing: float = 0.1, gates=None) -> np.ndarray:
     """Keep-out points on every gate's frame square (half-size 0.28 m, from the collision boxes
-    in envs/assets/gate.xml) and down its stand to the floor."""
+    in envs/assets/gate.xml) and down its stand to the floor.
+    """
     pts = []
     s = np.arange(-0.36, 0.36 + 1e-9, spacing)
-    ring = np.r_[np.c_[s, np.full_like(s, 0.28)], np.c_[s, np.full_like(s, -0.28)],
-                 np.c_[np.full_like(s, 0.28), s], np.c_[np.full_like(s, -0.28), s]]
-    for gid in (GATES if gates is None else gates):
+    ring = np.r_[
+        np.c_[s, np.full_like(s, 0.28)],
+        np.c_[s, np.full_like(s, -0.28)],
+        np.c_[np.full_like(s, 0.28), s],
+        np.c_[np.full_like(s, -0.28), s],
+    ]
+    for gid in GATES if gates is None else gates:
         center, yaw = GATES[gid]
         R = Rotation.from_euler("z", yaw).as_matrix()
         c = np.array(center)
@@ -39,8 +48,20 @@ def frame_points(spacing: float = 0.1, gates=None) -> np.ndarray:
     return np.array(pts)
 
 
-def solve(tilt_deg=50.0, thrust_frac=0.85, margin=0.08, pole_clear=0.25, cone_deg=45.0, n=30,
-          a_max=18.43, floor=0.05, frame_clear=0.0, init=None, jerk=0.0, lag=0.0):
+def solve(
+    tilt_deg=50.0,
+    thrust_frac=0.85,
+    margin=0.08,
+    pole_clear=0.25,
+    cone_deg=45.0,
+    n=30,
+    a_max=18.43,
+    floor=0.05,
+    frame_clear=0.0,
+    init=None,
+    jerk=0.0,
+    lag=0.0,
+):
     opti = ca.Opti()
     phases = len(ORDER)
     T = opti.variable(phases)
@@ -56,9 +77,12 @@ def solve(tilt_deg=50.0, thrust_frac=0.85, margin=0.08, pole_clear=0.25, cone_de
     for i in range(phases):
         near = {ORDER[i]} | ({ORDER[i - 1]} if i else set())  # gate left behind and gate ahead
         if init is not None:  # plus every gate the previous path came close to on this leg
-            leg = init[1][:, i * n:(i + 1) * n + 1].T
-            near |= {g for g, (c, _) in GATES.items()
-                     if np.min(np.linalg.norm(leg - np.array(c), axis=1)) < 1.2}
+            leg = init[1][:, i * n : (i + 1) * n + 1].T
+            near |= {
+                g
+                for g, (c, _) in GATES.items()
+                if np.min(np.linalg.norm(leg - np.array(c), axis=1)) < 1.2
+            }
         frames = frame_points(gates=sorted(near)) if frame_clear > 0 else np.zeros((0, 3))
         dt = T[i] / n
         for k in range(n):
@@ -142,8 +166,10 @@ if __name__ == "__main__":
     t, p, v = solve(a.tilt, a.thrust_frac, a.margin)
     speed = np.linalg.norm(v, axis=0)
     length = np.sum(np.linalg.norm(np.diff(p, axis=1), axis=0))
-    print(f"tilt {a.tilt}°, thrust {a.thrust_frac:.0%}, gate margin {a.margin} m: "
-          f"lap {t.sum():.2f} s, legs {np.round(t, 2)}, length {length:.2f} m, "
-          f"avg {length / t.sum():.2f} m/s, max {speed.max():.2f} m/s")
+    print(
+        f"tilt {a.tilt}°, thrust {a.thrust_frac:.0%}, gate margin {a.margin} m: "
+        f"lap {t.sum():.2f} s, legs {np.round(t, 2)}, length {length:.2f} m, "
+        f"avg {length / t.sum():.2f} m/s, max {speed.max():.2f} m/s"
+    )
     if a.save:
         np.savez(a.save, T=t, P=p, V=v)
